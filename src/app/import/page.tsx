@@ -47,6 +47,10 @@ export default async function ImportPage({
           </p>
           <ul className="mt-2 space-y-1 text-zinc-600">
             <li>{one("ruled")} categorized from merchants you have labeled before</li>
+            {one("ai") === "failed" && <li>AI categorization failed this time; the rest are uncategorized</li>}
+            {one("ai") !== undefined && one("ai") !== "off" && one("ai") !== "failed" && (
+              <li>{one("ai")} categorized by AI (shown as AI on the dashboard; change any you disagree with)</li>
+            )}
             <li>{one("duplicates")} already imported (skipped)</li>
             <li>{one("credits")} deposits / payments (skipped)</li>
             <li>{one("unparsed")} rows could not be read</li>
