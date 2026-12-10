@@ -1,79 +1,97 @@
 # tally
 
-Budget tracking + bill splitting in one app. Set monthly caps per
-category (food, delivery, transport, rent...), log expenses or import a
-bank CSV, split shared costs with your group, and settle up with the
-fewest possible payments. An LLM categorizes expenses and turns your
-numbers into a readable monthly plan — the math is always code; the AI
-only writes the words.
+Budget tracking and bill splitting in one app. Set a monthly cap per
+category, log expenses or import a bank CSV, split shared costs with your
+group, and settle up in as few payments as possible.
 
-Building it because I want to track my own budget with it. Splitwise meets a budget
-app, simple enough to actually use as a college student.
+I'm building it because I want to track my own budget with it:
+Splitwise plus a budget app, simple enough that a college student
+actually keeps using it.
 
 ## Stack
 
-Next.js (App Router) · TypeScript · React · Tailwind · Prisma ·
-Postgres. Deploy (plan): Vercel. AI: Claude API for categorization + plan
-narration, with a measured accuracy eval.
+Next.js (App Router), TypeScript, React, Tailwind, Prisma, Postgres.
+Claude API for categorizing merchants I haven't labeled yet. Deploy
+target: Vercel.
 
 ## Status
 
-Working locally: add expenses by hand or import a bank CSV (deduplicated
-on re-import), label them, and merchant memory categorizes repeat
-merchants on the next import. Set monthly caps per category and see
-spend-against-cap bars for the current month. Create groups, add shared
-expenses split equally in exact cents, and see who pays whom with the
-fewest transfers. Each category shows its month-end pace and a daily
-allowance, and /plan suggests caps from your own last three months.
+Runs locally. You can:
+
+- add expenses by hand, or import a bank CSV (re-imports are deduplicated)
+- label a merchant once, and every later visit is categorized for you
+- let the AI label merchants you've never seen, if an API key is set
+- set monthly caps and see spend against each cap
+- see each category's month-end pace and a daily allowance
+- get suggested caps from your last three months on /plan
+- create groups, split shared expenses in exact cents, and see who pays whom
+
+Checklist:
 
 - [x] Next.js scaffold, Prisma schema (User/Expense/Category/Budget/Group/Split)
-- [x] Local Postgres + first migration + seeded categories
+- [x] Local Postgres, first migration, seeded categories
 - [x] Expense entry, recent list, dashboard with category cap bars
 - [x] CSV import (quoted fields, several bank layouts, fingerprint dedupe)
-- [x] Merchant memory: learns from hand labels, applies on import (no AI needed)
-- [ ] AI categorization for merchants never seen before + accuracy eval
-- [x] Settle-up algorithm (net balances -> fewest payments, property-tested)
-- [x] Groups + splitting UI: equal splits in exact cents, live balances, settle-up list
-- [x] Spending pace on the dashboard (projection, daily allowance, warnings)
-- [x] Monthly plan: suggested caps from your median month, trends, one-click apply
-- [ ] AI-worded monthly digest on top of the plan numbers
-- [x] CI: GitHub Actions runs typecheck, lint, tests against Postgres, the production build, and a Docker image build on every push
+- [x] Merchant memory: learns from your labels, applies on import, no AI
+- [x] AI categorization for merchants memory hasn't seen
+- [x] Accuracy eval: 60 labeled merchants, coverage and precision
+- [ ] Live eval number (needs a key: `npm run eval:ai`)
+- [x] Settle-up algorithm (net balances to fewest payments, property-tested)
+- [x] Groups and splitting UI: exact cents, live balances, settle-up list
+- [x] Spending pace on the dashboard
+- [x] Monthly plan: suggested caps from your median month, one-click apply
+- [ ] AI-written monthly digest on top of the plan numbers
+- [x] CI: typecheck, lint, tests against Postgres, build, Docker image
 - [ ] Auth, deploy
+
+## How categorization works
+
+1. **Merchant memory first.** Bank descriptions are normalized
+   ("SQ *BLUE BOTTLE COFFEE 0231 IRVINE CA" becomes "blue bottle coffee"),
+   and a merchant you've labeled before gets the same category again. Free
+   and exact.
+2. **Then the AI, for what's left.** Only merchant names are sent: no
+   amounts, dates or account details. It picks from your categories or
+   says "unknown", and unknown stays blank for you to label. A blank beats
+   a wrong guess.
+3. **AI labels never teach the memory.** Rules only learn from labels you
+   set by hand, so one wrong guess can't spread.
+
+Every expense records who categorized it (`MANUAL`, `RULE` or `AI`), and
+the dashboard shows it. The eval scores two things: **coverage** (how
+often it answers) and **precision** (how often an answer is right).
+Precision is the one I care about.
 
 ## Develop
 
 ```bash
 npm install
-createdb tally_dev                  # local Postgres
-cp .env.example .env               # DATABASE_URL for local Postgres
-npx prisma migrate dev              # create the tables
+createdb tally_dev                    # local Postgres
+cp .env.example .env                  # DATABASE_URL; optional ANTHROPIC_API_KEY
+npx prisma migrate dev                # create the tables
 psql -d tally_dev -f prisma/seed.sql  # seed the default categories
-npm run dev                         # http://localhost:3000
-npm test                            # unit + property + DB integration tests
-npm run typecheck && npm run lint   # CI runs these plus the tests and build
-docker build -t tally .             # production image (standalone Next output)
+npm run dev                           # http://localhost:3000
+npm test                              # unit, property and database tests (no API calls)
+npm run eval:ai                       # live accuracy eval, one API request
+npm run typecheck && npm run lint
+docker build -t tally .               # production image
 ```
 
-CI is `.github/workflows/ci.yml`: a throwaway Postgres, the committed
-migrations applied with `prisma migrate deploy`, then the same four
-commands, plus a second job that builds the Docker image.
+CI (`.github/workflows/ci.yml`) spins up a throwaway Postgres, applies the
+committed migrations, runs the same checks, then builds the Docker image.
 
-`docs/LEARNING.md` is the running lab notebook — what each piece does,
-why it is built that way, and the bugs hit along the way.
+`docs/LEARNING.md` is my lab notebook: what each piece does, why it's
+built that way, and the bugs I hit.
 
 ## Design notes
 
-- **Money is `Decimal`, never `float`.** Amounts travel as strings from
-  the form into Postgres so they never pass through a JS float.
-- **Category totals are aggregated in the database** (`groupBy` +
-  `_sum`), not summed in JavaScript — one round-trip, exact arithmetic.
-- **Every expense records how it was categorized** (`MANUAL` / `AI` /
-  `RULE`), so when LLM categorization lands its accuracy is measurable
-  against human labels rather than assumed.
-- **Settle-up is computed, not stored.** Who-owes-whom is derived from
-  the split rows, so there is never a second copy of the truth to drift.
+- **Money is `Decimal`, never `float`.** Amounts go from the form to
+  Postgres as strings, so they never pass through a JS float.
+- **Category totals are summed in the database**, in one round trip.
+- **Settle-up is computed, not stored.** Who owes whom comes from the
+  split rows, so there's no second copy to drift.
 
-## Not covered (on purpose)
+## Not covered
 
-Native mobile apps (responsive web first), bank-account linking/Plaid
-(CSV import instead — no credentials handling), and multi-currency.
+Native mobile apps (web first), bank linking through Plaid (CSV import
+instead, so no bank credentials), and multiple currencies.

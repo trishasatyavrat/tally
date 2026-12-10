@@ -8,7 +8,8 @@
     "start": "next start",
     "lint": "eslint",
     "test": "vitest run",
-    "typecheck": "next typegen && tsc --noEmit"
+    "typecheck": "next typegen && tsc --noEmit",
+    "eval:ai": "RUN_AI_EVAL=1 vitest run src/lib/categorize/ai.eval.test.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.19.0",

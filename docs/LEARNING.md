@@ -779,3 +779,39 @@ $55.47 by month end. Test rows deleted after.
   it is cheapest and exact.
 
 **Do now:** set up the same three expenses yourself and check $34 by hand.
+
+---
+
+## Day 16 (2026-12-09): AI categorization, and how to score it
+
+**What I built:** `src/lib/categorize/ai.ts` asks Claude to label the
+merchants that merchant memory hasn't seen. It runs on import, after
+the rules, only when `ANTHROPIC_API_KEY` is set. `eval.ts` holds 60
+labeled bank descriptions and scores any classifier on them.
+
+**What I learned:**
+
+- **Ask about merchants, not expenses.** Ten Chipotle visits become one
+  line in the prompt. The answer is applied to every row with that
+  merchant key, so cost depends on how many different places you shop,
+  not how many times you go.
+- **Structured output instead of parsing text.** The response must match
+  a schema where the category is one of my category names or "unknown".
+  The model can't invent a category, and I don't write a parser for its
+  wording. The code still checks every answer, because a schema can't stop
+  it from answering about a merchant I never asked about.
+- **"Unknown" is a feature.** The prompt says a blank is better than a
+  wrong guess. A wrong label hides spending in the wrong cap. A blank
+  just asks me to label it once, and memory handles it after that.
+- **Two numbers, not one.** Accuracy alone rewards guessing. Coverage
+  (how often it answers) and precision (how often an answer is right)
+  pull against each other, and for a budget precision matters more.
+- **Tests never call the API.** The classifier takes the client as an
+  argument, so tests pass a fake that records the request and returns a
+  canned answer. One test checks that no dollar amount ends up in the
+  prompt. The live eval only runs with `RUN_AI_EVAL=1`.
+
+**Still open:** the live number. It needs a key and costs one request.
+
+**Do now:** run `npm test`, then read `cleanLabels` and work out what
+happens if the model answers "Streaming" when that isn't a category.
