@@ -60,6 +60,9 @@ model Expense {
 
   // How the category was assigned — lets us measure AI accuracy later.
   categorySource CategorySource @default(MANUAL)
+  // What the AI guessed, if it guessed. Kept after you review the row,
+  // so "did people keep the AI's label?" can be counted on real data.
+  aiCategoryId   String?
 
   // If shared with a group, the splits hang off the expense.
   groupId String?

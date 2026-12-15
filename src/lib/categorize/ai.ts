@@ -123,7 +123,7 @@ export async function categorizeWithAI(userId: string, classify: Classify): Prom
     [...byCategory].map(([categoryId, ids]) =>
       db.expense.updateMany({
         where: { id: { in: ids }, categoryId: null },
-        data: { categoryId, categorySource: "AI" },
+        data: { categoryId, categorySource: "AI", aiCategoryId: categoryId },
       }),
     ),
   );

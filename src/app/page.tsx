@@ -12,6 +12,7 @@ import { Nav } from "@/components/nav";
 import { computePace, daysInMonth, type PaceStatus } from "@/lib/pace";
 import { decimalStringToCents } from "@/lib/split";
 import { spendByCategoryMonth, spendKey } from "@/lib/spend";
+import { getAiReview } from "@/lib/categorize/review";
 
 // One line under each cap bar. Forecasts are worded as forecasts
 // ("on pace for"), facts as facts ("over by").
@@ -35,7 +36,7 @@ export default async function Dashboard() {
   const monthStart = new Date(year, mon - 1, 1);
   const monthEnd = new Date(year, mon, 1);
 
-  const [categories, budgets, expenses, spend, uncategorized] = await Promise.all([
+  const [categories, budgets, expenses, spend, uncategorized, review] = await Promise.all([
     db.category.findMany({
       where: { OR: [{ userId: null }, { userId: user.id }] },
       orderBy: { name: "asc" },
@@ -51,6 +52,7 @@ export default async function Dashboard() {
     // expenses at your share only (src/lib/spend.ts).
     spendByCategoryMonth(user.id, monthStart, monthEnd),
     db.expense.count({ where: { userId: user.id, categoryId: null } }),
+    getAiReview(user.id),
   ]);
 
   const centsFor = (categoryId: string | null) => spend.get(spendKey(categoryId, month)) ?? 0;
@@ -177,6 +179,15 @@ export default async function Dashboard() {
             </form>
           )}
         </div>
+        {/* Saving an AI row counts as reviewing it: same category =
+            kept, anything else = changed (src/lib/categorize/review.ts). */}
+        {(review.waiting > 0 || review.keptRate !== null) && (
+          <p className="mb-3 text-xs text-zinc-500">
+            AI labels: {review.kept} kept, {review.changed} changed
+            {review.keptRate !== null && ` (${Math.round(review.keptRate * 100)}% kept)`}
+            {review.waiting > 0 && ` · ${review.waiting} to review: save to keep, or pick another`}
+          </p>
+        )}
         {expenses.length === 0 ? (
           <p className="text-sm text-zinc-500">Nothing logged yet this month.</p>
         ) : (

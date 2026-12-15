@@ -41,7 +41,7 @@ describe.skipIf(!hasDb)("categorizeWithAI (database)", () => {
 
     const rows = await db.expense.findMany({
       where: { userId },
-      select: { description: true, categoryId: true, categorySource: true },
+      select: { description: true, categoryId: true, categorySource: true, aiCategoryId: true },
       orderBy: { description: "asc" },
     });
     expect(rows.map((r) => [r.categoryId, r.categorySource])).toEqual([
@@ -49,6 +49,8 @@ describe.skipIf(!hasDb)("categorizeWithAI (database)", () => {
       ["cat_transport", "AI"],
       [null, "MANUAL"], // "unknown" stays uncategorized
     ]);
+    // The guess is remembered, so a later review can be scored.
+    expect(rows.map((r) => r.aiCategoryId)).toEqual(["cat_transport", "cat_transport", null]);
   });
 
   it("does nothing when there is nothing left to label", async () => {

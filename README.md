@@ -36,6 +36,7 @@ Checklist:
 - [x] AI categorization for merchants memory hasn't seen
 - [x] Accuracy eval: 60 labeled merchants, coverage and precision
 - [ ] Live eval number (needs a key: `npm run eval:ai`)
+- [x] Real-use check: the AI's guess is kept, so the dashboard counts how many you kept vs changed
 - [x] Settle-up algorithm (net balances to fewest payments, property-tested)
 - [x] Groups and splitting UI: exact cents, live balances, settle-up list
 - [x] Spending pace on the dashboard
@@ -60,7 +61,9 @@ Checklist:
 Every expense records who categorized it (`MANUAL`, `RULE` or `AI`), and
 the dashboard shows it. The eval scores two things: **coverage** (how
 often it answers) and **precision** (how often an answer is right).
-Precision is the one I care about.
+Precision is the one I care about. The eval is 60 merchants I labeled; the
+dashboard also counts, on your own data, how many AI labels you kept when
+you reviewed them.
 
 ## Develop
 
